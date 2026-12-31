@@ -69,7 +69,7 @@ export async function onRequestGet({ request, env }) {
   try {
     const iat = Math.floor(Date.now() / 1000);
     jwt = await signJwt(
-      { username, provider: "github", iat, exp: iat + 15 }, env.SESSION_SECRET
+      { username, provider: "github", iat, exp: iat + 3600 }, env.SESSION_SECRET
     );
   } catch {
     return toLogin(request, "token_failed");
