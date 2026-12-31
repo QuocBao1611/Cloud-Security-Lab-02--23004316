@@ -1,0 +1,81 @@
+const encoder = new TextEncoder();
+
+function base64UrlToBytes(text) {
+  const b64 = text.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
+  return Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
+}
+
+function decodeJson(part) {
+  return JSON.parse(new TextDecoder().decode(base64UrlToBytes(part)));
+}
+
+function getCookie(request, name) {
+  const header = request.headers.get("Cookie") || "";
+  for (const item of header.split(";")) {
+    const [key, ...rest] = item.trim().split("=");
+    if (key === name) return rest.join("=");
+  }
+  return null;
+}
+
+// Trả về payload nếu token hợp lệ, ngược lại trả về null
+async function verifyJwt(token, secret) {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    const [header, payload, signature] = parts;
+    if (decodeJson(header).alg !== "HS256") return null;
+
+    const key = await crypto.subtle.importKey(
+      "raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]
+    );
+    const valid = await crypto.subtle.verify(
+      "HMAC", key, base64UrlToBytes(signature), encoder.encode(`${header}.${payload}`)
+    );
+    if (!valid) return null;
+
+    const data = decodeJson(payload);
+    if (typeof data.exp !== "number" || data.exp <= Math.floor(Date.now() / 1000)) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+function toLogin(request, reason) {
+  return Response.redirect(new URL(`/login.html?reason=${reason}`, request.url).toString(), 302);
+}
+
+function forbidden(username) {
+  const name = String(username).replace(/[^A-Za-z0-9-]/g, "");
+  const html = `<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>403 - Không có quyền</title>
+<link rel="stylesheet" href="/style.css"></head>
+<body><main class="card"><h1>403 - Không có quyền truy cập</h1>
+<p>Tài khoản GitHub <b>${name}</b> không nằm trong danh sách được phép.</p>
+<p><a class="btn danger" href="/api/logout">Đăng xuất</a></p></main><footer>Lê Quốc Bảo · 23004316</footer></body></html>`;
+  return new Response(html, {
+    status: 403,
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }
+  });
+}
+
+export async function onRequest(context) {
+  const { request, env, next } = context;
+
+  const token = getCookie(request, "cf_lab_session");
+  if (!token) return toLogin(request, "unauthenticated");
+
+  const session = await verifyJwt(token, env.SESSION_SECRET);
+  if (!session) return toLogin(request, "invalid_token");
+
+  const allowed = (env.ALLOWED_USERS || "")
+    .split(",").map((u) => u.trim().toLowerCase()).filter(Boolean);
+  if (!allowed.includes(String(session.username).toLowerCase())) return forbidden(session.username);
+
+  const response = await next();
+  const protectedResponse = new Response(response.body, response);
+  protectedResponse.headers.set("Cache-Control", "no-store");
+  return protectedResponse;
+}

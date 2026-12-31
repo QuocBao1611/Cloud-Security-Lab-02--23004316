@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quản trị nội bộ</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header><nav><a href="/">Trang chủ</a></nav></header>
+  <main class="card">
+    <h1>Khu vực nội bộ</h1>
+    <p>Chỉ tài khoản GitHub có trong danh sách cho phép mới xem được trang này.</p>
+    <ul>
+      <li>Xác thực: GitHub OAuth</li>
+      <li>Phiên: JWT ký HS256, hết hạn sau 1 giờ</li>
+      <li>Phân quyền: biến môi trường ALLOWED_USERS</li>
+    </ul>
+    <p><a class="btn danger" href="/api/logout">Đăng xuất</a></p>
+  </main>
+  <footer>Lê Quốc Bảo · 23004316</footer>
+</body>
+</html>
