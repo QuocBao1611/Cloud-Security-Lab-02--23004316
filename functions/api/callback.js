@@ -15,14 +15,26 @@ async function signJwt(payload, secret) {
   return `${data}.${toBase64Url(new Uint8Array(signature))}`;
 }
 
+const CLEAR_STATE = "oauth_state=; HttpOnly; Secure; SameSite=Lax; Path=/api; Max-Age=0";
+
 function toLogin(request, reason) {
-  return Response.redirect(new URL(`/login.html?reason=${reason}`, request.url).toString(), 302);
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: new URL(`/login.html?reason=${reason}`, request.url).toString(),
+      "Set-Cookie": CLEAR_STATE
+    }
+  });
 }
 
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   if (!code) return toLogin(request, "oauth_cancelled");
+
+  const state = url.searchParams.get("state");
+  const cookies = (request.headers.get("Cookie") || "").split(";").map((c) => c.trim());
+  if (!state || !cookies.includes(`oauth_state=${state}`)) return toLogin(request, "invalid_state");
 
   let username;
   try {
@@ -53,13 +65,19 @@ export async function onRequestGet({ request, env }) {
     return toLogin(request, "token_failed");
   }
 
-  const iat = Math.floor(Date.now() / 1000);
-  const jwt = await signJwt(
-    { username, provider: "github", iat, exp: iat + 3600 }, env.SESSION_SECRET
-  );
+  let jwt;
+  try {
+    const iat = Math.floor(Date.now() / 1000);
+    jwt = await signJwt(
+      { username, provider: "github", iat, exp: iat + 3600 }, env.SESSION_SECRET
+    );
+  } catch {
+    return toLogin(request, "token_failed");
+  }
 
   const headers = new Headers({ Location: new URL("/admin/", request.url).toString() });
   headers.append("Set-Cookie",
     `cf_lab_session=${jwt}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=3600`);
+  headers.append("Set-Cookie", CLEAR_STATE);
   return new Response(null, { status: 302, headers });
 }
