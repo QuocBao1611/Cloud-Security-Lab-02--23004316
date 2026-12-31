@@ -64,13 +64,14 @@ function toLogin(request, reason) {
   return secure(new Response(null, { status: 302, headers: { Location: location } }));
 }
 
-function forbidden(username) {
+function forbidden(username, reason) {
   const name = String(username).replace(/[^A-Za-z0-9-]/g, "");
+  const msg = reason || "không nằm trong danh sách được phép.";
   const html = `<!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8"><title>403 - Không có quyền</title>
 <link rel="stylesheet" href="/style.css"></head>
 <body><main class="card"><h1>403 - Không có quyền truy cập</h1>
-<p>Tài khoản GitHub <b>${name}</b> không nằm trong danh sách được phép.</p>
+<p>Tài khoản GitHub <b>${name}</b> ${msg}</p>
 <p><a class="btn danger" href="/api/logout">Đăng xuất</a></p></main><footer>Lê Quốc Bảo · 23004316</footer></body></html>`;
   return secure(new Response(html, {
     status: 403,
@@ -87,9 +88,17 @@ export async function onRequest(context) {
   const session = await verifyJwt(token, env.SESSION_SECRET);
   if (!session) return toLogin(request, "invalid_token");
 
-  const allowed = (env.ALLOWED_USERS || "")
-    .split(",").map((u) => u.trim().toLowerCase()).filter(Boolean);
-  if (!allowed.includes(String(session.username).toLowerCase())) return forbidden(session.username);
+  const toList = (value) => (value || "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
+  const user = String(session.username).toLowerCase();
+
+  // AuthZ 1: có trong danh sách thành viên được phép dùng /admin
+  if (!toList(env.ALLOWED_USERS).includes(user)) return forbidden(session.username);
+
+  // AuthZ 2: trang /admin/quan-tri chỉ dành riêng cho ADMIN_USERS (vai trò cao hơn Member)
+  const path = new URL(request.url).pathname.toLowerCase();
+  if (path.startsWith("/admin/quan-tri") && !toList(env.ADMIN_USERS).includes(user)) {
+    return forbidden(session.username, "không có vai trò Quản trị (chỉ ADMIN_USERS mới vào được /admin/quan-tri).");
+  }
 
   const response = await next();
   const protectedResponse = secure(new Response(response.body, response));
