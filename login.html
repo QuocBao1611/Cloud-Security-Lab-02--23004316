@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đăng nhập</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header><nav><a href="/">Trang chủ</a></nav></header>
+  <main class="card">
+    <h1>Cổng đăng nhập</h1>
+    <p id="msg" class="alert" hidden></p>
+    <p>Bạn cần đăng nhập để vào khu vực nội bộ.</p>
+    <p><a class="btn" href="/api/login">Đăng nhập bằng GitHub</a></p>
+  </main>
+  <footer>Họ tên: [HỌ TÊN] · MSSV: [MSSV]</footer>
+  <script>
+    const messages = {
+      unauthenticated: "Bạn chưa đăng nhập.",
+      invalid_token: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.",
+      oauth_cancelled: "Bạn đã hủy đăng nhập GitHub.",
+      token_failed: "Không xác thực được với GitHub, hãy thử lại."
+    };
+    const reason = new URLSearchParams(location.search).get("reason");
+    if (Object.hasOwn(messages, reason)) {
+      const box = document.getElementById("msg");
+      box.textContent = messages[reason];
+      box.hidden = false;
+    }
+  </script>
+</body>
+</html>
