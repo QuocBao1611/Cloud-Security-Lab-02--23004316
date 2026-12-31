@@ -43,8 +43,25 @@ async function verifyJwt(token, secret) {
   }
 }
 
+const SECURITY_HEADERS = {
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "Content-Security-Policy": "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "X-Frame-Options": "DENY",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()"
+};
+
+// _headers không áp dụng cho phản hồi của Pages Functions nên phải gắn thủ công ở đây
+function secure(response) {
+  const copy = new Response(response.body, response);
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) copy.headers.set(name, value);
+  return copy;
+}
+
 function toLogin(request, reason) {
-  return Response.redirect(new URL(`/login.html?reason=${reason}`, request.url).toString(), 302);
+  const location = new URL(`/login.html?reason=${reason}`, request.url).toString();
+  return secure(new Response(null, { status: 302, headers: { Location: location } }));
 }
 
 function forbidden(username) {
@@ -55,10 +72,10 @@ function forbidden(username) {
 <body><main class="card"><h1>403 - Không có quyền truy cập</h1>
 <p>Tài khoản GitHub <b>${name}</b> không nằm trong danh sách được phép.</p>
 <p><a class="btn danger" href="/api/logout">Đăng xuất</a></p></main><footer>Lê Quốc Bảo · 23004316</footer></body></html>`;
-  return new Response(html, {
+  return secure(new Response(html, {
     status: 403,
     headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }
-  });
+  }));
 }
 
 export async function onRequest(context) {
@@ -75,7 +92,7 @@ export async function onRequest(context) {
   if (!allowed.includes(String(session.username).toLowerCase())) return forbidden(session.username);
 
   const response = await next();
-  const protectedResponse = new Response(response.body, response);
+  const protectedResponse = secure(new Response(response.body, response));
   protectedResponse.headers.set("Cache-Control", "no-store");
   return protectedResponse;
 }
