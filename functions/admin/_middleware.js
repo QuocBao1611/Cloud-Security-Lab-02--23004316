@@ -94,6 +94,12 @@ export async function onRequest(context) {
   // AuthZ 1: có trong danh sách thành viên được phép dùng /admin
   if (!toList(env.ALLOWED_USERS).includes(user)) return forbidden(session.username);
 
+  // Điều kiện ngữ cảnh: chỉ cho phép truy cập từ các quốc gia nằm trong ALLOWED_COUNTRY
+  const country = String(request.cf?.country || "").toLowerCase();
+  if (!toList(env.ALLOWED_COUNTRY).includes(country)) {
+    return forbidden(session.username, `không được truy cập từ khu vực hiện tại (mã quốc gia: ${country || "không xác định"}).`);
+  }
+
   // AuthZ 2: trang /admin/quan-tri chỉ dành riêng cho ADMIN_USERS (vai trò cao hơn Member)
   const path = new URL(request.url).pathname.toLowerCase();
   if (path.startsWith("/admin/quan-tri") && !toList(env.ADMIN_USERS).includes(user)) {
